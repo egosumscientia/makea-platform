@@ -23,6 +23,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -41,6 +42,7 @@ object AppModule {
 
     @Provides
     @Singleton
+    @OptIn(ExperimentalSerializationApi::class)
     fun provideJson(): Json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
@@ -48,10 +50,10 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideOkHttp(sessionStore: SessionStore): OkHttpClient {
+    fun provideOkHttp(sessionStore: SessionStore, json: Json): OkHttpClient {
         val logger = HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC }
         return OkHttpClient.Builder()
-            .addInterceptor(AuthInterceptor(sessionStore))
+            .addInterceptor(AuthInterceptor(sessionStore, json))
             .addInterceptor(logger)
             .build()
     }

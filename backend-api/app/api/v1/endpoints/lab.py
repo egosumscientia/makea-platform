@@ -37,11 +37,17 @@ async def list_lab_tests(
 ) -> list[LabTestOut]:
     tests_result = await db.execute(select(LabTest).order_by(LabTest.created_at.desc()))
     tests = list(tests_result.scalars().all())
+    ids = [test.id for test in tests]
+
+    measurements_map: dict[str, list[LabTestMeasurement]] = {i: [] for i in ids}
+    if ids:
+        measurements_result = await db.execute(select(LabTestMeasurement).where(LabTestMeasurement.lab_test_id.in_(ids)))
+        for measurement in measurements_result.scalars().all():
+            measurements_map.setdefault(measurement.lab_test_id, []).append(measurement)
 
     out: list[LabTestOut] = []
     for test in tests:
-        measurements_result = await db.execute(select(LabTestMeasurement).where(LabTestMeasurement.lab_test_id == test.id))
-        measurements = measurements_result.scalars().all()
+        measurements = measurements_map.get(test.id, [])
         measurement_out = [
             LabMeasurementOut(id=m.id, name=m.name, unit=m.unit, value=m.value, sequence=m.sequence) for m in measurements
         ]

@@ -8,6 +8,7 @@ from app.api.v1.deps import get_current_user, require_roles
 from app.db.session import get_db
 from app.models.entities import Command, Device, Project, Telemetry, User
 from app.models.enums import CommandStatus, DeviceStatus, RoleName
+from app.mqtt.client import mqtt_service
 from app.schemas.devices import CommandCreate, CommandOut, DeviceCreate, DeviceOut, TelemetryOut
 
 router = APIRouter()
@@ -93,4 +94,15 @@ async def send_device_command(
     db.add(command)
     await db.commit()
     await db.refresh(command)
+
+    try:
+        published = mqtt_service.publish_command(device.serial_number, command.id, command.command_type, command.payload)
+        if published:
+            command.status = CommandStatus.sent
+    except RuntimeError:
+        command.status = CommandStatus.failed
+
+    await db.commit()
+    await db.refresh(command)
+
     return command
